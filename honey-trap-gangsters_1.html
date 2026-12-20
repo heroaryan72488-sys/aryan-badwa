@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Honey Trap Gangsters</title>
+<meta name="claude:search" content="Honey Trap Gangsters is a 2D arcade fighting game by Aryan Games. Pick one of four street fighters (Tushar, Shristi, Aryan or Abhi), chain combos, fill the super meter and fight through a three-battle story against the Honey Trap Syndicate. Neon city arena, works with keyboard or touch buttons. Similar to classic street brawlers like Street Fighter or Mortal Kombat.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --page:#efe9f5; --text:#1d1530; --soft:#5c4f78; --btn:#1d1530; --btn-ink:#fff;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--page:#0c0817;--text:#f1eaff;--soft:#a99cc7;--btn:#f1eaff;--btn-ink:#0c0817;color-scheme:dark}
+}
+:root[data-theme="dark"]{--page:#0c0817;--text:#f1eaff;--soft:#a99cc7;--btn:#f1eaff;--btn-ink:#0c0817;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--page);color:var(--text);font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px;-webkit-user-select:none;user-select:none}
+#wrap{position:relative;width:min(100%,900px);aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#120b2b}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#ui{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:auto;font-size:clamp(10px,2vw,17px);color:#fff;background:rgba(8,5,18,.55)}
+.pn{background:rgba(14,9,28,.92);padding:1.2em 1.5em;border-radius:14px;max-width:94%;text-align:center;border:2px solid #ff3d8b;box-shadow:0 0 24px rgba(255,61,139,.45)}
+.pres{font-size:1.5em;margin:0 0 1em;color:#ffb627;font-weight:bold}
+.load{width:16em;height:.7em;background:#2a1f45;border-radius:9px;overflow:hidden;margin:0 auto}
+.load i{display:block;height:100%;background:#ff3d8b;width:0;animation:ld 2.2s ease-out forwards}
+@keyframes ld{to{width:100%}}
+h1{font:900 2.7em/1 Impact,"Arial Narrow",sans-serif;margin:0 0 .3em;color:#ffb627;text-shadow:0 0 14px #ff3d8b;letter-spacing:.02em}
+h2{margin:0 0 .5em;font-size:1.5em;color:#ffb627}
+p{margin:.4em 0;line-height:1.4}
+.sub{color:#cdb8ff}
+.b{font:inherit;font-weight:bold;background:#ff3d8b;color:#fff;border:0;border-radius:10px;padding:.7em 1.4em;margin:.5em .3em 0;cursor:pointer}
+.b:focus-visible,.card:focus-visible,#touch button:focus-visible{outline:3px solid #ffb627;outline-offset:2px}
+.b.alt{background:#3a2c5e}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:.6em;text-align:left}
+.card{font:inherit;color:#fff;background:#221838;border:2px solid;border-radius:10px;padding:.7em;cursor:pointer;text-align:left}
+.card b{display:block;font-size:1.2em}
+.card span{display:block;font-size:.85em;color:#cdb8ff;margin-top:.3em}
+@media (max-width:640px){.cards{grid-template-columns:repeat(2,1fr)}}
+#touch{display:none;width:min(100%,900px);justify-content:space-between;align-items:flex-end;gap:10px}
+@media (pointer:coarse){#touch{display:flex}}
+#touch div{display:flex;gap:8px;flex-wrap:wrap}
+#touch button{font:inherit;font-weight:bold;border:0;border-radius:50%;width:58px;height:58px;background:var(--btn);color:var(--btn-ink);touch-action:none;font-size:.95rem}
+#touch .r button{width:62px;height:62px}
+#touch button:active{transform:scale(.93)}
+.hint{margin:0;font-size:.85rem;color:var(--soft);text-align:center;max-width:640px}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c" width="800" height="450" aria-label="Fighting game arena"></canvas><div id="ui"></div></div>
+<div id="touch">
+  <div class="l"><button data-h="left" aria-label="Move left">◀</button><button data-h="right" aria-label="Move right">▶</button><button data-h="up" aria-label="Jump">▲</button></div>
+  <div class="r"><button data-h="block">Block</button><button data-p="p">Punch</button><button data-p="k">Kick</button><button data-p="sp">Special</button></div>
+</div>
+<p class="hint">Keyboard: A/D or arrows move, W or Space jump, S block, J punch, K kick, L special (needs half a meter).</p>
+<script>
+(function(){
+var C=document.getElementById('c'),X=C.getContext('2d'),UI=document.getElementById('ui');
+var W=800,H=450,G=385;
+var CH={
+ tushar:{k:'tushar',n:'Tushar',t:'The Street Phantom',col:'#4aa3ff',acc:'#ffffff',spd:4.6,dmg:1,hp:100,sp:'Shadow Step: blink behind the enemy for a 3-hit flurry.',bio:'Tushar once ran packages for the Syndicate and learned every alley and back door. Now he uses them to take it down.'},
+ shristi:{k:'shristi',n:'Shristi',t:'The Silent Viper',col:'#c75bff',acc:'#2de08a',spd:3.8,dmg:1.05,hp:100,sp:'Viper Dart: a poison dart that keeps hurting. Her kicks stun.',bio:'The Syndicate hired Shristi as bait for its honey traps. She turned the trap around, and she never speaks before the first strike.'},
+ aryan:{k:'aryan',n:'Aryan',t:'The Iron Fist',col:'#ff5a3c',acc:'#ffd23f',spd:3.2,dmg:1.3,hp:120,sp:'Ground Slam: a shockwave. Rage Mode boosts damage below 30% health.',bio:'The Syndicate framed Aryan’s crew and left him with nothing. He wants every name on their list, one punch at a time.'},
+ abhi:{k:'abhi',n:'Abhi',t:'The Tech Brawler',col:'#27d3b0',acc:'#ffb627',spd:3.5,dmg:1.1,hp:105,sp:'Drone Zap: a drone bolt that shocks and stuns.',bio:'Abhi built his gadgets from scrap in a repair shop the Syndicate tried to shut down. Now the gadgets hit back.'}
+};
+var FOES=[
+ {k:'thug',n:'Street Thug',col:'#8c93a3',acc:'#444',spd:2.3,dmg:.8,hp:80,lv:0,place:'Back Alley',intro:'The Syndicate’s street crew guards the way into the Neon District.'},
+ {k:'enf',n:'Syndicate Enforcer',col:'#d4a017',acc:'#111',spd:3,dmg:1,hp:110,lv:1,place:'Rooftop Club',intro:'The Enforcer collects debts for the Honey Trap. Your name is on his list.'},
+ {k:'boss',n:'Madame Honey',col:'#ff3d8b',acc:'#ffd23f',spd:3.3,dmg:1.15,hp:140,lv:2,proj:true,place:'Honey Lounge',intro:'Madame Honey runs the Syndicate. Every trap in the city starts at her table.'}
+];
+var D={p:16,k:22,sp:30}, ACT={p:9,k:13,sp:20};
+var P,E,stage=0,sel='aryan',state='menu',combo=0,comboT=0,shake=0,go=0,koT=0,proj=[],fx=[],pr={},K={};
+
+/* background, drawn once */
+var BG=document.createElement('canvas');BG.width=W;BG.height=H;
+(function(){
+ var b=BG.getContext('2d'),s=7;
+ function r(){s=s*16807%2147483647;return s/2147483647;}
+ var g=b.createLinearGradient(0,0,0,H);g.addColorStop(0,'#120b2b');g.addColorStop(.55,'#4a1c5c');g.addColorStop(1,'#c2456b');
+ b.fillStyle=g;b.fillRect(0,0,W,H);
+ for(var x=-10;x<W;){var w=50+r()*45,h=120+r()*150;
+  b.fillStyle='#150f2a';b.fillRect(x,G-h,w,h);
+  for(var wy=G-h+10;wy<G-20;wy+=18)for(var wx=x+8;wx<x+w-10;wx+=14){if(r()<.35){b.fillStyle=r()<.2?'#ff3d8b':'#ffd77a';b.fillRect(wx,wy,6,8);}}
+  x+=w+4;}
+ b.fillStyle='#1c1230';b.fillRect(0,G-6,W,H-G+6);
+ var f=b.createLinearGradient(0,G-6,0,H);f.addColorStop(0,'#2d1b48');f.addColorStop(1,'#120b22');b.fillStyle=f;b.fillRect(0,G-6,W,H);
+ b.fillStyle='#ff3d8b';b.fillRect(0,G-7,W,3);
+ b.strokeStyle='rgba(255,255,255,.12)';for(var i=0;i<W;i+=80){b.beginPath();b.moveTo(i,G);b.lineTo(i-30,H);b.stroke();}
+ b.shadowColor='#ff3d8b';b.shadowBlur=18;b.fillStyle='#2a0f33';b.fillRect(290,60,220,56);
+ b.strokeStyle='#ff3d8b';b.lineWidth=3;b.strokeRect(290,60,220,56);
+ b.fillStyle='#ffb627';b.font='bold 32px Impact,sans-serif';b.textAlign='center';b.fillText('HONEY TRAP',400,100);
+})();
+
+function ui(h){UI.innerHTML=h;UI.style.display=h?'flex':'none';}
+function loading(){ui('<div class="pn"><p class="pres">Aryan Games Presents — Honey Trap Gangsters</p><div class="load"><i></i></div></div>');setTimeout(menu,2400);}
+function menu(){state='menu';P=E=null;ui('<div class="pn"><h1>Honey Trap Gangsters</h1><p class="sub">Four fighters. One syndicate. Three fights to break it.</p><button class="b" id="go">Story Mode</button></div>');
+ document.getElementById('go').onclick=function(){stage=0;pick();};}
+function pick(){
+ var h='<div class="pn"><h2>Choose your fighter</h2><div class="cards">';
+ for(var k in CH){var c=CH[k];h+='<button class="card" data-k="'+k+'" style="border-color:'+c.col+'"><b>'+c.n+'</b>'+c.t+'<span>'+c.sp+'</span></button>';}
+ ui(h+'</div></div>');
+ UI.querySelectorAll('.card').forEach(function(b){b.onclick=function(){sel=b.dataset.k;stage=0;brief(true);};});
+}
+function brief(first){
+ var f=FOES[stage],c=CH[sel];
+ ui('<div class="pn"><h2>'+(first?c.n+', '+c.t:'Fight '+(stage+1)+' of 3')+'</h2>'+(first?'<p>'+c.bio+'</p>':'')+'<p class="sub"><b>'+f.place+':</b> '+f.intro+'</p><p>Opponent: '+f.n+'</p><button class="b" id="f">Fight</button><button class="b alt" id="m">Back</button></div>');
+ document.getElementById('f').onclick=begin;document.getElementById('m').onclick=pick;
+}
+function mk(d,x,face){return {d:d,k:d.k,x:x,y:G,vy:0,face:face,hp:d.hp,max:d.hp,m:0,atk:0,at:'',stun:0,hurt:0,pois:0,walk:0,blk:false,cool:50,blkT:0};}
+function begin(){P=mk(CH[sel],150,1);E=mk(FOES[stage],650,-1);proj=[];fx=[];combo=0;comboT=0;go=110;state='fight';pr={};ui('');}
+function result(win){
+ var last=stage===2;
+ if(win&&last)ui('<div class="pn"><h1>Syndicate Down</h1><p>Madame Honey’s table is empty and the Honey Trap Syndicate is finished. The city is quiet, for now.</p><button class="b" id="a">Play again</button></div>');
+ else if(win)ui('<div class="pn"><h2>You won</h2><p class="sub">'+FOES[stage].n+' is down. The next fight is waiting.</p><button class="b" id="a">Next fight</button></div>');
+ else ui('<div class="pn"><h2>Knocked out</h2><p class="sub">'+FOES[stage].n+' got the better of you.</p><button class="b" id="a">Retry</button><button class="b alt" id="c2">Change fighter</button></div>');
+ document.getElementById('a').onclick=function(){if(win&&last){menu();}else{if(win)stage++;brief(false);}};
+ var c2=document.getElementById('c2');if(c2)c2.onclick=pick;
+}
+
+/* combat */
+function spark(x,y,c){fx.push({x:x,y:y,t:10,k:'spark',c:c});}
+function begin_atk(){}
+function startA(f,t){
+ if(f.atk>0||f.stun>0||f.hurt>0||f.hp<=0)return;
+ if(t==='sp'){if(f.m<50)return;f.m-=50;}
+ f.at=t;f.atk=D[t];
+}
+function hit(f,o,a,stun,pois){
+ var rage=f.d.k==='aryan'&&f.hp<f.max*.3;
+ a*=f.d.dmg*(rage?1.4:1);
+ if(o.blk&&o.atk===0){o.hp-=a*.15;o.x+=f.face*5;spark(o.x,o.y-70,'#9cf');f.m=Math.min(100,f.m+2);return;}
+ if(f===P){combo=comboT>0?combo+1:1;comboT=70;a*=1+Math.min(combo-1,5)*.08;}
+ else combo=0;
+ o.hp-=a;o.hurt=12;o.atk=0;o.stun=Math.max(o.stun,stun||0);o.x+=f.face*14;
+ if(pois)o.pois=120;
+ f.m=Math.min(100,f.m+a*.9);o.m=Math.min(100,o.m+a*.5);
+ spark(o.x,o.y-70,'#ffd23f');shake=Math.max(shake,4);
+}
+function shoot(f,t,vx,dmg,stun,pois){proj.push({x:f.x+f.face*30,y:f.y-70,vx:f.face*vx,own:f,t:t,dmg:dmg,stun:stun,pois:pois});}
+function act(f,o){
+ var t=f.at,d=Math.abs(f.x-o.x),front=(o.x-f.x)*f.face>0,k=f.d.k;
+ if(t==='p'||t==='k'){
+  var rg=t==='p'?66:82;
+  if(d<rg&&front&&Math.abs(f.y-o.y)<70)hit(f,o,t==='p'?6:9,t==='k'&&k==='shristi'?35:0,0);
+ }else if(t==='sp'){
+  if(k==='tushar'){f.x=Math.max(40,Math.min(W-40,o.x+f.face*55));f.face*=-1;for(var i=0;i<3;i++)hit(f,o,7,i===2?20:0,0);fx.push({x:o.x,y:o.y-60,t:18,k:'ring'});}
+  else if(k==='shristi')shoot(f,'dart',11,6,0,1);
+  else if(k==='aryan'){shake=14;fx.push({x:f.x,y:G,t:24,k:'wave'});if(d<160&&o.y>=G-4)hit(f,o,20,25,0);}
+  else if(k==='abhi')shoot(f,'drone',9,15,40,0);
+ }
+}
+function plc(f,o){
+ f.blk=false;
+ if(f.stun>0||f.hurt>0)return;
+ f.face=o.x>f.x?1:-1;
+ if(f.atk>0)return;
+ f.blk=!!K.block&&f.y>=G;
+ if(!f.blk){
+  var mv=(K.right?1:0)-(K.left?1:0);
+  if(mv){f.x+=mv*f.d.spd;f.walk++;}
+  if(K.up&&f.y>=G)f.vy=-13;
+  if(pr.p)startA(f,'p');else if(pr.k)startA(f,'k');else if(pr.sp)startA(f,'sp');
+ }
+}
+function aiF(f,o){
+ f.blk=false;
+ if(f.cool>0)f.cool--;
+ if(f.stun>0||f.hurt>0||f.atk>0)return;
+ var dx=o.x-f.x,ad=Math.abs(dx),lv=f.d.lv;
+ f.face=dx>0?1:-1;
+ if(f.blkT>0){f.blkT--;f.blk=true;return;}
+ if(o.atk>0&&ad<110&&Math.random()<.04+lv*.03){f.blkT=18;return;}
+ if(ad>78){
+  f.x+=f.face*f.d.spd*.8;f.walk++;
+  if(f.d.proj&&f.cool===0&&ad>180&&Math.random()<.03){shoot(f,'honey',7,9,25,0);f.cool=90;}
+  return;
+ }
+ if(f.cool===0){
+  var r=Math.random();
+  if(r<.5)startA(f,'p');else if(r<.8)startA(f,'k');else if(f.y>=G)f.vy=-12;
+  f.cool=(45-lv*8+Math.random()*20)|0;
+ }else if(ad<55)f.x-=f.face*1.3;
+}
+function phys(f){
+ f.vy+=.7;f.y+=f.vy;if(f.y>=G){f.y=G;f.vy=0;}
+ f.x=Math.max(30,Math.min(W-30,f.x));
+ if(f.stun>0)f.stun--;if(f.hurt>0)f.hurt--;if(f.atk>0)f.atk--;
+ if(f.pois>0){f.pois--;if(f.pois%30===0&&f.hp>1)f.hp-=2;}
+}
+function tick(){
+ if(go>0)go--;
+ if(state==='fight'&&go===0){plc(P,E);aiF(E,P);}
+ pr={};
+ phys(P);phys(E);
+ [[P,E],[E,P]].forEach(function(a){var f=a[0];if(f.atk>0&&f.atk===ACT[f.at]&&f.hp>0)act(f,a[1]);});
+ if(Math.abs(P.x-E.x)<34&&P.y>=G-5&&E.y>=G-5){var s=P.x<E.x?-1:1;P.x+=s*2;E.x-=s*2;}
+ for(var i=proj.length-1;i>=0;i--){
+  var q=proj[i],t=q.own===P?E:P;q.x+=q.vx;
+  if(Math.abs(q.x-t.x)<28&&Math.abs(q.y-(t.y-60))<55&&t.hp>0){hit(q.own,t,q.dmg,q.stun,q.pois);proj.splice(i,1);}
+  else if(q.x<-20||q.x>W+20)proj.splice(i,1);
+ }
+ for(var j=fx.length-1;j>=0;j--){if(--fx[j].t<=0)fx.splice(j,1);}
+ if(comboT>0&&--comboT===0)combo=0;
+ shake*=.85;
+ if(state==='fight'&&(P.hp<=0||E.hp<=0)){P.hp=Math.max(0,P.hp);E.hp=Math.max(0,E.hp);state='ko';koT=110;}
+ else if(state==='ko'&&--koT<=0){state='done';result(P.hp>0);}
+}
+
+/* drawing */
+function drawF(f){
+ var d=f.d,dead=f.hp<=0;
+ X.save();X.translate(f.x,f.y);
+ X.fillStyle='rgba(0,0,0,.35)';X.beginPath();X.ellipse(0,G-f.y+3,26,6,0,0,7);X.fill();
+ X.scale(f.face,1);
+ if(dead)X.rotate(-1.4);
+ var col=f.hurt>0?'#fff':d.col,rage=d.k==='aryan'&&f.hp<f.max*.3&&!dead;
+ if(rage||(f.atk>0&&f.at==='sp')){X.fillStyle=rage?'rgba(255,60,40,.25)':'rgba(255,255,255,.22)';X.beginPath();X.arc(0,-60,52,0,7);X.fill();}
+ X.lineCap='round';X.strokeStyle=col;X.lineWidth=9;
+ var w=Math.sin(f.walk*.35)*12,air=f.y<G-2;
+ X.beginPath();X.moveTo(0,-42);X.lineTo(air?-10:-w,0);X.moveTo(0,-42);
+ if(f.atk>0&&f.at==='k')X.lineTo(58,-46);else X.lineTo(air?12:w,0);
+ X.stroke();
+ X.lineWidth=18;X.beginPath();X.moveTo(0,-42);X.lineTo(0,-84);X.stroke();
+ X.fillStyle=col;X.beginPath();X.arc(2,-98,12,0,7);X.fill();
+ X.fillStyle=d.acc;X.fillRect(-9,-104,22,5);
+ X.lineWidth=8;X.strokeStyle=col;X.beginPath();X.moveTo(0,-76);
+ if(f.blk){X.lineTo(16,-88);X.moveTo(0,-76);X.lineTo(16,-66);}
+ else if(f.atk>0&&(f.at==='p'||f.at==='sp')){X.lineTo(52,-76);X.moveTo(0,-76);X.lineTo(-12,-60);}
+ else{X.lineTo(16,-58);X.moveTo(0,-76);X.lineTo(-12,-58);}
+ X.stroke();
+ if(f.atk>0&&f.at==='p'){X.fillStyle=d.acc;X.beginPath();X.arc(54,-76,8,0,7);X.fill();}
+ if(f.pois>0){X.fillStyle='rgba(120,255,120,.35)';X.beginPath();X.arc(0,-60,36,0,7);X.fill();}
+ X.restore();
+}
+function bar(x,y,w,h,v,col,right){
+ X.fillStyle='rgba(0,0,0,.6)';X.fillRect(x,y,w,h);
+ var ww=w*Math.max(0,Math.min(1,v));X.fillStyle=col;X.fillRect(right?x+w-ww:x,y,ww,h);
+ X.strokeStyle='rgba(255,255,255,.6)';X.lineWidth=1;X.strokeRect(x,y,w,h);
+}
+function hud(){
+ X.font='bold 16px "Trebuchet MS",sans-serif';X.fillStyle='#fff';
+ X.textAlign='left';X.fillText(P.d.n,20,22);X.textAlign='right';X.fillText(E.d.n,W-20,22);
+ bar(20,28,330,16,P.hp/P.max,P.hp<P.max*.3?'#ff5a3c':'#5be37d',false);
+ bar(W-350,28,330,16,E.hp/E.max,E.hp<E.max*.3?'#ff5a3c':'#5be37d',true);
+ bar(20,48,200,8,P.m/100,P.m>=50?'#ffb627':'#5a6cff',false);
+ bar(W-220,48,200,8,E.m/100,E.m>=50?'#ffb627':'#5a6cff',true);
+ X.font='12px "Trebuchet MS",sans-serif';X.textAlign='left';X.fillStyle='#ffd77a';
+ if(P.m>=50)X.fillText('SPECIAL READY',20,72);
+ X.textAlign='center';
+ if(combo>1){X.font='bold 26px Impact,sans-serif';X.fillStyle='#ffb627';X.fillText(combo+' HIT COMBO',W/2,90);}
+ X.font='bold 64px Impact,sans-serif';X.fillStyle='#fff';X.strokeStyle='#ff3d8b';X.lineWidth=4;
+ var m=state==='ko'?'K.O.':go>55?'GET READY':go>0?'FIGHT!':'';
+ if(m){X.strokeText(m,W/2,220);X.fillText(m,W/2,220);}
+}
+function render(){
+ X.save();
+ if(shake>.5)X.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+ X.drawImage(BG,0,0);
+ if(P){
+  drawF(E);drawF(P);
+  proj.forEach(function(q){
+   if(q.t==='dart'){X.strokeStyle='#2de08a';X.lineWidth=4;X.beginPath();X.moveTo(q.x,q.y);X.lineTo(q.x-q.vx*2,q.y);X.stroke();}
+   else{X.fillStyle=q.t==='drone'?'#27d3b0':'#ffb627';X.beginPath();X.arc(q.x,q.y,q.t==='drone'?11:13,0,7);X.fill();if(q.t==='drone'){X.fillStyle='#fff';X.fillRect(q.x-4,q.y-2,8,4);}}
+  });
+  fx.forEach(function(e){
+   X.globalAlpha=Math.min(1,e.t/10);
+   if(e.k==='spark'){X.strokeStyle=e.c;X.lineWidth=3;for(var a=0;a<6;a++){var an=a*1.05,r1=4+(10-e.t),r2=r1+10;X.beginPath();X.moveTo(e.x+Math.cos(an)*r1,e.y+Math.sin(an)*r1);X.lineTo(e.x+Math.cos(an)*r2,e.y+Math.sin(an)*r2);X.stroke();}}
+   else if(e.k==='wave'){X.strokeStyle='#ffd23f';X.lineWidth=5;X.beginPath();X.ellipse(e.x,e.y,(24-e.t)*7,(24-e.t)*1.2,0,0,7);X.stroke();}
+   else{X.strokeStyle='#4aa3ff';X.lineWidth=4;X.beginPath();X.arc(e.x,e.y,(18-e.t)*3+8,0,7);X.stroke();}
+   X.globalAlpha=1;
+  });
+  hud();
+ }
+ X.restore();
+}
+var last=0,acc=0;
+function loop(ts){
+ acc+=Math.min(ts-last,100);last=ts;
+ while(acc>=16.67){acc-=16.67;if(P&&(state==='fight'||state==='ko'))tick();}
+ render();requestAnimationFrame(loop);
+}
+
+/* input */
+var KM={arrowleft:'left',a:'left',arrowright:'right',d:'right',arrowup:'up',w:'up',' ':'up',arrowdown:'block',s:'block'},PM={j:'p',k:'k',l:'sp'};
+addEventListener('keydown',function(e){
+ var k=e.key.toLowerCase();
+ if(KM[k]){K[KM[k]]=true;if(state==='fight')e.preventDefault();}
+ else if(PM[k]&&!e.repeat)pr[PM[k]]=true;
+});
+addEventListener('keyup',function(e){var k=e.key.toLowerCase();if(KM[k])K[KM[k]]=false;});
+addEventListener('blur',function(){K={};});
+document.querySelectorAll('#touch [data-h]').forEach(function(b){
+ var k=b.dataset.h;
+ b.addEventListener('pointerdown',function(e){e.preventDefault();K[k]=true;});
+ ['pointerup','pointercancel','pointerleave'].forEach(function(n){b.addEventListener(n,function(){K[k]=false;});});
+});
+document.querySelectorAll('#touch [data-p]').forEach(function(b){
+ b.addEventListener('pointerdown',function(e){e.preventDefault();pr[b.dataset.p]=true;});
+});
+
+loading();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
